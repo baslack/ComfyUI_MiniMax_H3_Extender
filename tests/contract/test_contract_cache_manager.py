@@ -303,4 +303,4 @@ def test_disk_join_chain_settings_are_naming_only_for_latent_cache(ext):
     inputs = ext.pkg.NODE_CLASS_MAPPINGS["MiniMaxH3MotionContextDiskJoin"].INPUT_TYPES()
     options = {name: spec[1] for group in ("required", "optional") for name, spec in inputs[group].items() if len(spec) > 1}
     ignored = {name for name, opts in options.items() if opts.get("latent_cache_ignore")}
-    assert ignored == {"validated", "run_mode", "fps", "clip_name", "saturation", "contrast", "brightness", "project"}
+    assert ignored == {"validated", "run_mode", "fps", "clip_name", "saturation", "contrast", "brightness", "project", "segment_key"}

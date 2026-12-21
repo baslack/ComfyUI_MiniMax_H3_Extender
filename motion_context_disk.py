@@ -1221,6 +1221,7 @@ class MiniMaxH3MotionContextDiskJoin:
                 "first_frame_from_previous": ("BOOLEAN", {"default": False,
                     "tooltip": "hard_cut only: this clip starts from the previous clip's last frame. Its first frame is hidden so the cut doesn't repeat a frame."}),
                 "project": (PROJECT_TYPE, {"latent_cache_ignore": True, "tooltip": "Names the chain's cache files, from MiniMax H3 Project. Only the chain's first Join reads it; without it the cache is named after this node."}),
+                "segment_key": ("STRING", {"default": "", "latent_cache_ignore": True, "tooltip": "The cache key the segment was built from, recorded on the segment when it is written (callsheet reads it to know what the chain holds). Naming only: not part of any hash."}),
             },
             "hidden": {"unique_id": "UNIQUE_ID"},
         }
@@ -1255,6 +1256,7 @@ class MiniMaxH3MotionContextDiskJoin:
         chain_mode=None,
         first_frame_from_previous=None,
         project=None,
+        segment_key=None,
     ):
         try:
             data_path, manifest_path, manifest, mode, stop, index = _effective_state(
@@ -1312,6 +1314,7 @@ class MiniMaxH3MotionContextDiskJoin:
         chain_mode=None,
         first_frame_from_previous=None,
         project=None,
+        segment_key=None,
     ):
         data_path, manifest_path, manifest, mode, stop, index = _effective_state(
             previous_cache, run_mode, fps, unique_id, project
@@ -1421,6 +1424,8 @@ class MiniMaxH3MotionContextDiskJoin:
                 desc["clip_id"] = str(generation_clip_id)
             if bool(computed) and not bool(validated):
                 desc["computed"] = True
+            if isinstance(segment_key, str) and segment_key:
+                desc["segment_key"] = segment_key
             segments = [dict(x) for x in manifest.get("segments", [])] + [desc]
             manifest = dict(manifest)
             manifest["geometry"] = geom if manifest.get("geometry") is None else manifest["geometry"]
