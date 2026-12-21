@@ -113,3 +113,47 @@ def test_motion_context_keeps_keyframes_already_on_the_conditioning(nodes):
     keyframes = out[0][0][1]["minimax_keyframes"]
     assert keyframes[0] is last_frame
     assert len(keyframes) > 1 and all(k is not last_frame for k in keyframes[1:])
+
+
+def _keys(handle):
+    return [s.get("segment_key") for s in _manifest(handle)["segments"]]
+
+
+def test_disk_join_records_the_segment_key_on_a_written_segment(nodes):
+    join = nodes.MiniMaxH3MotionContextDiskJoin()
+    common = dict(run_mode="full_batch", fps=24.0)
+    first = join.join(samples=_av(4, 6), validated=False, unique_id="clip_chain_key", segment_key="key-a", **common)[0]
+    assert _keys(first) == ["key-a"]
+    second = join.join(samples=_av(4, 6, seed=2), validated=False, previous_cache=first, trim_frames=5,
+                       segment_key="key-b", **common)[0]
+    assert _keys(second) == ["key-a", "key-b"]
+
+
+def test_a_validated_existing_segment_keeps_its_segment_key(nodes):
+    join = nodes.MiniMaxH3MotionContextDiskJoin()
+    common = dict(run_mode="full_batch", fps=24.0, unique_id="clip_chain_key_kept")
+    join.join(samples=_av(4, 6), validated=True, segment_key="old", **common)
+    handle = join.join(samples=None, validated=True, segment_key="new", **common)[0]
+    assert _keys(handle) == ["old"]
+
+
+def test_rewriting_a_clip_keeps_earlier_segment_keys_and_replaces_its_own(nodes):
+    join = nodes.MiniMaxH3MotionContextDiskJoin()
+    common = dict(run_mode="full_batch", fps=24.0, validated=False)
+    first = join.join(samples=_av(4, 6), unique_id="clip_chain_key_cut", segment_key="k1", **common)[0]
+    second = join.join(samples=_av(4, 6, seed=2), previous_cache=first, trim_frames=5, segment_key="k2", **common)[0]
+    join.join(samples=_av(4, 6, seed=3), previous_cache=second, trim_frames=5, segment_key="k3", **common)
+    rewritten = join.join(samples=_av(4, 6, seed=4), previous_cache=first, trim_frames=5, segment_key="k2b", **common)[0]
+    assert _keys(rewritten) == ["k1", "k2b"]
+
+
+def test_an_empty_segment_key_writes_no_field(nodes):
+    join = nodes.MiniMaxH3MotionContextDiskJoin()
+    handle = join.join(samples=_av(4, 6), validated=False, run_mode="full_batch", fps=24.0,
+                       unique_id="clip_chain_key_empty", segment_key="")[0]
+    assert "segment_key" not in _manifest(handle)["segments"][0]
+
+
+def test_segment_key_is_naming_only_for_the_latent_cache(nodes):
+    options = nodes.MiniMaxH3MotionContextDiskJoin.INPUT_TYPES()["optional"]["segment_key"][1]
+    assert options["latent_cache_ignore"] is True
